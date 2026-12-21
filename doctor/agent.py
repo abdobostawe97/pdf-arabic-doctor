@@ -97,7 +97,7 @@ def run(pdf_path, case="", mode="v2", max_steps=10, api_key=None):
     cfg = V1_CONFIG if mode == "v1" else CONFIG
     tools.reset_stats()
     client = genai.Client(api_key=api_key or os.environ["GEMINI_API_KEY"],
-                          http_options=types.HttpOptions(timeout=60000))
+                          http_options=types.HttpOptions(timeout=60000, api_version="v1beta"))
     contents = [types.Content(role="user",
                               parts=[types.Part(text=TASK.format(pdf=pdf_path, case=case))])]
     prompt_tokens = output_tokens = 0
