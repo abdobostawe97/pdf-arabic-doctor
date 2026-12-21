@@ -1,0 +1,10 @@
+.env.local
+__pycache__/
+*.pyc
+samples/*.pdf
+out/
+results.jsonl
+demo_run.jsonl
+demo_result.json
+STATE.md
+frames/

@@ -1,0 +1,8 @@
+google-genai>=2.0
+sentry-sdk>=3.0
+pypdf>=5
+pdfminer.six
+pypdfium2
+pdf-arabic-fix[reportlab]>=1.0.5
+reportlab>=3.6
+streamlit>=1.40
