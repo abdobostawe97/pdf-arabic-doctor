@@ -31,17 +31,18 @@ if uploaded is not None:
     open(pdf_path, "wb").write(uploaded.read())
 
 st.subheader("What the four extractors return")
-rows = []
+lines = ["| engine | presentation forms | bidi controls | what it returned |",
+         "| --- | --- | --- | --- |"]
 for name in sorted(EXTRACTORS):
     try:
         text = extract(pdf_path, name)["text"]
-        rows.append({"engine": name,
-                     "presentation forms": textutil.has_presentation_forms(text),
-                     "bidi controls": textutil.has_bidi_controls(text),
-                     "preview": text.replace("\n", " ")[:90]})
+        forms = "yes" if textutil.has_presentation_forms(text) else "no"
+        controls = "yes" if textutil.has_bidi_controls(text) else "no"
+        preview = " ".join(text.split())[:80]
+        lines.append(f"| {name} | {forms} | {controls} | {preview} |")
     except Exception as exc:
-        rows.append({"engine": name, "error": str(exc)})
-st.dataframe(rows, use_container_width=True)
+        lines.append(f"| {name} | ? | ? | error: {exc} |")
+st.markdown("\n".join(lines))
 
 if st.button("Run the doctor", type="primary"):
     if not key:
