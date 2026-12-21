@@ -21,9 +21,9 @@ The agent has eight tools: `list_engines`, `extract_text`, `diagnose_text`, `com
 
 ## Demo
 
-Video: [arabic-pdf-doctor-demo.mp4](DEMO_VIDEO_URL)
+Live app: **[pdf-arabic-doctor.streamlit.app](https://pdf-arabic-doctor-infn2cfwdpgdjvzx5nu6gp.streamlit.app/)** — pick a sample PDF, press "Run the doctor", and watch the report come back. No login, no key needed.
 
-Live app: [Arabic PDF Doctor on Streamlit](LIVE_URL)
+Video (40s, built from a real run): attached at the top of this post, and in the repo at [`docs/arabic-pdf-doctor-demo.mp4`](https://github.com/abdobostawe97/pdf-arabic-doctor/blob/main/docs/arabic-pdf-doctor-demo.mp4).
 
 ## Code
 
@@ -85,7 +85,23 @@ Tokens fell 22%, tool calls fell 35%, extraction calls fell 44%, and the error c
 
 ## Traces and Screenshots
 
-SCREENSHOT_PLACEHOLDERS
+Four screenshots, all from the same Sentry project.
+
+**1. The Agents dashboard after the instrumentation fix.** One agent run, eight tool calls broken down per tool, and the cost per model.
+
+![Sentry Agents dashboard](SHOT_AGENTS)
+
+**2. A v2 trace, waterfall view.** `invoke_agent ArabicPDFDoctor` at the root, `gen_ai.chat` spans for each model turn with the raw `http.client` POST nested inside, and `gen_ai.execute_tool` spans between them. The pdftotext call carries its `subprocess` children, which is where the 27–41ms of real tool time lives.
+
+![Sentry trace waterfall](SHOT_WATERFALL)
+
+**3. A v1 trace, same view.** This is the one that showed the verifier raising: the trace carries an issue badge, and the `execute_tool verify_pdf` span is red.
+
+![Sentry trace with tool errors](SHOT_V1)
+
+**4. LLM Calls.** Grouped by `gen_ai.response.model`, with token counts and the cost column.
+
+![Sentry LLM calls](SHOT_LLM)
 
 ## Bonus
 
