@@ -58,26 +58,30 @@ The v1 build had three defects, and the traces named all three.
 
 **2. No cache, so the same file was extracted over and over.** v1 had no memoisation, and the model kept re-extracting to re-check what it already had. Across the same three PDFs v1 made 16 `extract_text` calls; v2 made 7. The trace waterfall makes it obvious: the same `tool.extract_text` span appears four and five times under one transaction, each one a fresh pdfminer or pypdf pass.
 
-**3. `diagnose_text` misdiagnosed.** v1 treated "presentation forms are present" as proof that the line was in visual order. That is true for pdfminer and false for pypdf, which keeps logical order while still returning presentation forms. So the agent confidently declared pypdf "reversed" on a file where pypdf was fine, and on another run rebuilt a PDF from text it had already misjudged.
+**3. Sentry told me my tool spans were not tool spans.** The first version of the instrumentation created spans named `tool.verify_pdf` with a `gen_ai.tool.name` attribute, and I assumed that was enough. The Agents view disagreed: a banner said "You're sending LLM calls only — no agent or tool spans yet", the Agent Runs tile stayed empty, and only the model calls showed up. The spans were arriving, they just were not classified. The fix was to send the attributes Sentry actually reads: `sentry.op: gen_ai.execute_tool` and `gen_ai.operation.name: execute_tool` on every tool span, and `gen_ai.invoke_agent` plus `gen_ai.agent.name` on the run span. After that the Agents view showed one agent run, eight tool calls with a per-tool breakdown, and the cost per model. This is the single most useful thing the traces taught me, because nothing in my own logs would ever have shown it.
+
+**4. `diagnose_text` misdiagnosed.** v1 treated "presentation forms are present" as proof that the line was in visual order. That is true for pdfminer and false for pypdf, which keeps logical order while still returning presentation forms. So the agent confidently declared pypdf "reversed" on a file where pypdf was fine, and on another run rebuilt a PDF from text it had already misjudged.
 
 ### How I fixed it
 
-`v2` changes three things, one per defect:
+`v2` changes four things, one per defect:
 
 - `verify_pdf` now normalises both sides before comparing (NFKC, strip bidi controls, collapse whitespace) and returns a per-engine verdict instead of raising.
 - Extraction is cached on `(pdf, engine)`, so a repeat call costs nothing and shows up as `cached: true` in the span result.
 - `diagnose_text` refuses to judge a single string and points the agent at a new `compare_engines` tool, which extracts with all four engines, groups the normalised results, and reports the majority and the outliers. The model decides from the cross-engine picture rather than from one string in isolation.
+- Every tool span now carries `gen_ai.operation.name` and `sentry.op`, so Sentry classifies it as a real tool call and the Agents dashboard can break the run down by tool.
 
 Same three PDFs, before and after:
 
 | | v1 (buggy) | v2 (fixed) |
 | --- | --- | --- |
-| tool errors | 8 | 0 |
-| extract calls | 16 | 7 |
-| tokens | 37,645 | 30,456 |
-| wall time | 68s | 67s |
+| tool errors | 7 | 0 |
+| extract_text calls | 16 | 9 |
+| tool calls, total | 40 | 26 |
+| tokens | 39,194 | 30,586 |
+| wall time | 71.1s | 77.2s |
 
-Tokens fell 19%, extraction calls fell 56%, and the error class disappeared entirely. Wall time barely moved, and I am not going to pretend otherwise: the win here is correctness and waste, not speed.
+Tokens fell 22%, tool calls fell 35%, extraction calls fell 44%, and the error class disappeared. Wall time went slightly up, from 71s to 77s across the three runs, and I am not going to dress that up: v2 spends a little more time comparing engines, and the win here is correctness and waste, not speed.
 
 ## Traces and Screenshots
 
@@ -87,8 +91,9 @@ SCREENSHOT_PLACEHOLDERS
 
 Two things from the bonus list, both real:
 
-- **Broken tool calls.** The v1 verifier's failures were invisible in the agent's own logs; the run "completed" and printed a report. Only the red spans in Sentry showed that verification had raised 8 times and that the model was retrying it.
+- **Broken tool calls.** The v1 verifier's failures were invisible in the agent's own logs; the run "completed" and printed a report. Only the red spans in Sentry showed that verification had raised 7 times across three runs and that the model was retrying it.
 - **Wasted tokens.** 16 extractions of three files is the kind of waste that never shows up in a token total you glance at. Grouping the trace by `gen_ai.tool.name` and counting `extract_text` spans is what made it obvious, and the fix was six lines of caching.
+- **The Agents dashboard earned its keep twice.** It is what caught the missing `gen_ai.operation.name` in the first place, and after the fix its per-tool breakdown is how I confirmed the caching actually removed the repeat extractions rather than just moving them.
 
 ## Note on AI assistance
 

@@ -106,8 +106,10 @@ def run(pdf_path, case="", mode="v2", max_steps=10, api_key=None):
     steps = 0
     report = None
     error = None
-    with sentry_sdk.start_span(name="arabic-pdf-doctor run",
-                               attributes={"gen_ai.agent.name": f"ArabicPDFDoctor ({mode})",
+    with sentry_sdk.start_span(name="invoke_agent ArabicPDFDoctor",
+                               attributes={"sentry.op": "gen_ai.invoke_agent",
+                                           "gen_ai.operation.name": "invoke_agent",
+                                           "gen_ai.agent.name": f"ArabicPDFDoctor ({mode})",
                                            "agent.version": mode,
                                            "agent.case": case or "unknown"}) as span:
         try:

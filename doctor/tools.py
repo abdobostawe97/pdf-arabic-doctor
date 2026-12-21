@@ -38,8 +38,10 @@ def stats():
 def _span(name, args):
     """One Sentry span per tool call, with the attributes Agent Tracing reads."""
     return sentry_sdk.start_span(
-        name=f"tool.{name}",
-        attributes={"gen_ai.tool.name": name,
+        name=f"execute_tool {name}",
+        attributes={"sentry.op": "gen_ai.execute_tool",
+                    "gen_ai.operation.name": "execute_tool",
+                    "gen_ai.tool.name": name,
                     "gen_ai.tool.call.arguments": json.dumps(args, ensure_ascii=False)[:500]})
 
 
@@ -151,7 +153,9 @@ def rebuild_pdf(text, name):
     from pdf_arabic_fix.reportlab_helper import draw_paragraph, register_font
     register_font()
     os.makedirs("out", exist_ok=True)
-    path = os.path.join("out", f"{name}.pdf")
+    if not name.lower().endswith(".pdf"):
+        name = f"{name}.pdf"
+    path = os.path.join("out", name)
     c = canvas.Canvas(path)
     draw_paragraph(c, text, 40, 780, 515, size=14)
     c.showPage()
