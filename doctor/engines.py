@@ -13,8 +13,11 @@ def _pdfminer(path):
 
 
 def _pdftotext(path):
-    out = subprocess.run(["pdftotext", "-enc", "UTF-8", path, "-"],
-                         capture_output=True, text=True, timeout=60)
+    try:
+        out = subprocess.run(["pdftotext", "-enc", "UTF-8", path, "-"],
+                             capture_output=True, text=True, timeout=60)
+    except FileNotFoundError:
+        raise RuntimeError("pdftotext is not installed on this host")
     if out.returncode != 0:
         raise RuntimeError(out.stderr.strip() or "pdftotext failed")
     return out.stdout
